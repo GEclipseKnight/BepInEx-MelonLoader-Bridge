@@ -31,6 +31,9 @@
 4. Launch the game! *(On Mono builds, press **`F1`** to open the in-game BepInEx Configuration Manager).*
 
 ---
+🗳️ **Community Poll:** [Do you need 32-bit (x86) support? Vote here!](https://github.com/GEclipseKnight/BepInEx-MelonLoader-Bridge/discussions/1)
+---
+
 
 ## 🛠️ Tested Games / Проверенные игры
 
