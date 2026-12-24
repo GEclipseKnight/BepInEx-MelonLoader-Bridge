@@ -1,3 +1,4 @@
+I’ll update soon - unfortunately, it’s not possible right now due to exams.
 <h1 align="center">BepInEx + MelonLoader Bridge (Next-Gen) </h1>
 
 <p align="center">
