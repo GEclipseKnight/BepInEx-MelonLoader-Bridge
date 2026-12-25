@@ -33,7 +33,7 @@
 
 ---
 🗳️ **Community Poll:** [Do you need 32-bit (x86) support? Vote here!](https://github.com/GEclipseKnight/BepInEx-MelonLoader-Bridge/discussions/1)  
-🐛 **Found a bug or game issue?** [Report it on GitHub Issues](https://github.com) (or press **`F1`** in-game and click **Report Bug**).
+🐛 **Found a bug or game issue?** [Report it on GitHub Issues](../../issues) (or press **`F1`** in-game and click **Report Bug**).
 ---
 
 ## 🛠️ Tested Games / Проверенные игры
