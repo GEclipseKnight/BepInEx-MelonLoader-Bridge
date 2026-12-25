@@ -59,5 +59,5 @@
 
 ## 📜 Credits & License
 * Rebuilt for **MelonLoader 0.7.5**, custom `Il2Cpp.dll` support module, in-game `F1` bridge overlay, auto-mod sorter & environment diagnostics developed and maintained by **GEclipseKnight**.
-* Based on the open-source architecture of [BepInEx](https://github.com), [MelonLoader](https://github.com), [Tomlet](https://github.com) and [BepInEx.MelonLoader.Loader](https://github.com).
+* Based on the open-source architecture of [BepInEx](https://github.com/bepinex/bepinex), [MelonLoader](https://github.com/lavagang/melonloader), [Tomlet](https://github.com/SamboyCoding/Tomlet) and [BepInEx.MelonLoader.Loader](https://github.com/BepInEx/BepInEx.MelonLoader.Loader).
 * Licensed under **LGPL-2.1**.
