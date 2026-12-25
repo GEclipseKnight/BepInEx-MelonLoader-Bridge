@@ -1,17 +1,8 @@
-<svg width="960" height="200" viewBox="0 0 960 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="960" height="135" viewBox="0 0 960 135" fill="none" xmlns="http://www.w3.org/2000/svg">
   <style>
-    @keyframes pulseGlow {
-      0%, 100% { opacity: 0.95; }
-      50% { opacity: 0.35; }
-    }
-    @keyframes dotBeat {
-      0%, 100% { r: 5px; opacity: 1; }
-      50% { r: 7.5px; opacity: 0.45; }
-    }
-    @keyframes badgeShift {
-      0%, 100% { fill: #38bdf8; }
-      50% { fill: #4ade80; }
-    }
+    @keyframes pulseGlow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.35; } }
+    @keyframes dotBeat { 0%, 100% { r: 4.5px; opacity: 1; } 50% { r: 7px; opacity: 0.45; } }
+    @keyframes badgeShift { 0%, 100% { fill: #38bdf8; } 50% { fill: #4ade80; } }
     .neon-border { animation: pulseGlow 4s ease-in-out infinite; }
     .dot-left { animation: dotBeat 2.6s ease-in-out infinite; }
     .dot-right { animation: dotBeat 2.6s ease-in-out 1.3s infinite; }
@@ -30,27 +21,25 @@
     </linearGradient>
   </defs>
 
-  <rect width="960" height="200" rx="20" fill="url(#bg)" />
-  <rect class="neon-border" x="2" y="2" width="956" height="196" rx="18" stroke="url(#neon)" stroke-width="3" />
+  <rect width="960" height="135" rx="16" fill="url(#bg)" />
+  <rect class="neon-border" x="2" y="2" width="956" height="131" rx="14" stroke="url(#neon)" stroke-width="2.5" />
 
-  <circle class="dot-left" cx="28" cy="28" r="5" fill="#22c55e" />
-  <circle class="dot-right" cx="932" cy="28" r="5" fill="#06b6d4" />
+  <circle class="dot-left" cx="24" cy="24" r="4.5" fill="#22c55e" />
+  <circle class="dot-right" cx="936" cy="24" r="4.5" fill="#06b6d4" />
 
-  <rect x="380" y="24" width="200" height="24" rx="12" fill="#06b6d4" fill-opacity="0.15" stroke="#06b6d4" stroke-opacity="0.5" />
-  <text class="badge-text" x="480" y="40" text-anchor="middle" fill="#38bdf8" font-family="Consolas, monospace" font-size="12" font-weight="bold">
-    RELEASE v3.0.1 • NEXT-GEN
+  <text class="badge-text" x="480" y="30" text-anchor="middle" fill="#38bdf8" font-family="Consolas, monospace" font-size="11" font-weight="bold" letter-spacing="1.5">
+    RELEASE v3.0.1 • NEXT-GEN UNIVERSAL BRIDGE
   </text>
 
-  <text x="480" y="92" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="0.8">
+  <text x="480" y="68" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="0.6">
     BepInEx + MelonLoader 0.7.5 Bridge
   </text>
 
-  <text x="480" y="128" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500">
-    Universal All-in-One Modding Bridge for Unity Mono &amp; IL2CPP • By GEclipseKnight
+  <text x="480" y="94" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">
+    Unity Mono &amp; IL2CPP (x64) • Created &amp; Maintained by GEclipseKnight
   </text>
 
-  <line x1="140" y1="150" x2="820" y2="150" stroke="url(#neon)" stroke-opacity="0.45" stroke-width="1.5" />
-  <text x="480" y="174" text-anchor="middle" fill="#4ade80" font-family="Consolas, monospace" font-size="13" font-weight="600">
+  <text x="480" y="118" text-anchor="middle" fill="#4ade80" font-family="Consolas, monospace" font-size="12" font-weight="600">
     F1 In-Game Overlay   |   Auto-Mod Sorter   |   GitHub Auto-Recovery   |   Unity 2018 - Unity 6+
   </text>
 </svg>

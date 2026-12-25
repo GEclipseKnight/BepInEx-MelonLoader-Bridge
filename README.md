@@ -1,7 +1,7 @@
 ﻿![BepInEx + MelonLoader 0.7.5 Bridge](banner.svg)
 
 <p align="center">
-  <img src="logo.jpg" width="260">
+  <img src="logo.jpg" width="340">
 </p>
 
 <p align="center">
