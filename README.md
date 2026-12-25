@@ -13,6 +13,11 @@
 
 ---
 
+## ⭐ Support the Project / Поддержать проект
+
+If this bridge helped you run your favorite mods easily, please **give this repository a Star (⭐)** at the top right! Your support motivates future updates, faster MelonLoader upgrades, and new tools for the Unity modding community.
+*(Если этот мост помог вам легко запустить любимые моды — пожалуйста, поставьте **звёздочку (⭐)** репозиторию в правом верхнем углу! Это очень помогает развитию проекта и выходу новых обновлений).*
+
 ## 🔥 Key Features / Главные особенности
 * **Modern MelonLoader 0.7.5 Core:** Rebuilt internal core and dependencies for full compatibility with modern `0.7.x` mods and the latest Unity 6 builds.
 * **Full Unity Mono & IL2CPP Support:** Dedicated x64 packages for both **Unity Mono** (`BepInEx 5.4.23.6` + `Mono.dll`) and **Unity IL2CPP** (`BepInEx 6` + custom lightweight `Il2Cpp.dll` support module).
