@@ -20,12 +20,9 @@
         <animate attributeName="stop-color" values="#a855f7;"22c55e;#06b6d4;#a855f7" dur="6s" repeatCount="indefinite" />
       </stop>
     </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
-    </pattern>
+    
   </defs>
   <rect width="960" height="200" rx="20" fill="url(#bg)" />
-  <rect width="960" height="200" rx="20" fill="url(#grid)" />
   <rect x="2" y="2" width="956" height="196" rx="18" stroke="url(#neon)" stroke-width="2.5" />
   <circle cx="28" cy="28" r="5" fill="#22c55e">
     <animate attributeName="r" values="4;6.5;4" dur="3s" repeatCount="indefinite" />
