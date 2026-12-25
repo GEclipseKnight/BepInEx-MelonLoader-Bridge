@@ -1,4 +1,4 @@
-﻿![BepInEx + MelonLoader 0.7.5 Bridge](banner.svg)
+﻿<p align="center"><a href="https://github.com/GEclipseKnight/BepInEx-MelonLoader-Bridge/releases"><img src="https://github.com/GEclipseKnight/BepInEx-MelonLoader-Bridge/raw/main/banner.svg" alt="BepInEx + MelonLoader 0.7.5 Bridge" width="100%"/></a></p>
 
 <p align="center">
   <img src="logo.jpg" width="340">
