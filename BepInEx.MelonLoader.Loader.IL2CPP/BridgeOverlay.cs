@@ -42,6 +42,7 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
 
         private static bool _started;
         private static volatile bool _windowOpen;
+        private static volatile bool _reopenRequested;
         private static IntPtr _hWnd;
         private static WndProcDelegate _wndProc;
         private static int _winX = 120, _winY = 100;
@@ -52,6 +53,8 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
         private static readonly Dictionary<int, Action> _buttonActions = new Dictionary<int, Action>();
         private static readonly List<Action> _saveActions = new List<Action>();
         private static readonly HashSet<string> _collapsedCats = new HashSet<string>();
+        private static bool _ilModsCollapsed = true;
+        private static bool _ilAutoCollapsed = false;
 
         public static void StartHotkeyListener()
         {
@@ -71,7 +74,7 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
                         if (f1Down && !f1WasDown)
                         {
                             if (!_windowOpen) { _windowOpen = true; StartUiThread(); }
-                            else if (_hWnd != IntPtr.Zero) { PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+                            else if (_hWnd != IntPtr.Zero) { _reopenRequested = false; PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); }
                         }
                         f1WasDown = f1Down;
                     }
@@ -85,10 +88,28 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
 
         private static void StartUiThread()
         {
-            Thread ui = new Thread(OpenNativeWindow);
+            Thread ui = new Thread(() =>
+            {
+                do
+                {
+                    _reopenRequested = false;
+                    OpenNativeWindow();
+                } while (_reopenRequested);
+                _windowOpen = false;
+            });
             ui.SetApartmentState(ApartmentState.STA);
             ui.IsBackground = true;
             ui.Start();
+        }
+
+        private static void TriggerRebuild()
+        {
+            if (_hWnd != IntPtr.Zero)
+            {
+                if (GetWindowRect(_hWnd, out RECT rc)) { _winX = rc.L; _winY = rc.T; }
+                _reopenRequested = true;
+                PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
+            }
         }
         private static void OpenNativeWindow()
         {
@@ -103,23 +124,53 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
             WNDCLASS wc = new WNDCLASS { lpfnWndProc = _wndProc, hbrBackground = _bgBrush, lpszClassName = clsName };
             RegisterClassW(ref wc);
 
-            int winH = 260;
             var allMelons = new List<ML.MelonBase>();
             foreach (var p in ML.MelonPlugin.RegisteredMelons) allMelons.Add(p);
             foreach (var m in ML.MelonMod.RegisteredMelons) allMelons.Add(m);
-            winH += Math.Max(1, allMelons.Count) * 22;
+
+            var userBepPlugins = new List<BepInEx.PluginInfo>();
+            foreach (var kv in BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins)
+            {
+                string name = kv.Value.Metadata.Name ?? "";
+                if (kv.Key.IndexOf("MelonLoader", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("MelonLoader", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                userBepPlugins.Add(kv.Value);
+            }
+            int totalMods = allMelons.Count + userBepPlugins.Count;
 
             var categories = ML.MelonPreferences.Categories;
+            int bepCfgCount = 0;
+            foreach (var bp in userBepPlugins)
+            {
+                var plug = bp.Instance as BepInEx.Unity.IL2CPP.BasePlugin;
+                if (plug != null && plug.Config != null && plug.Config.Count > 0) bepCfgCount++;
+            }
+
+            if (!_ilAutoCollapsed && (categories.Count + bepCfgCount) > 5)
+            {
+                foreach (var c in categories) _collapsedCats.Add(c.Identifier);
+                foreach (var bp in userBepPlugins) _collapsedCats.Add("bep_" + bp.Metadata.GUID);
+                _ilAutoCollapsed = true;
+            }
+
+            int winH = 245;
+            if (!_ilModsCollapsed) winH += Math.Max(1, totalMods) * 22 + 8;
             foreach (var cat in categories)
             {
                 if (cat.Entries == null || cat.Entries.Count == 0) continue;
                 winH += 32;
                 if (!_collapsedCats.Contains(cat.Identifier)) winH += cat.Entries.Count * 28;
             }
-            winH = Math.Min(Math.Max(winH, 320), 680);
+            foreach (var bp in userBepPlugins)
+            {
+                var plug = bp.Instance as BepInEx.Unity.IL2CPP.BasePlugin;
+                if (plug == null || plug.Config == null || plug.Config.Count == 0) continue;
+                winH += 32;
+                if (!_collapsedCats.Contains("bep_" + bp.Metadata.GUID)) winH += plug.Config.Count * 28;
+            }
+            winH = Math.Min(Math.Max(winH, 270), 760);
 
             _hWnd = CreateWindowExW(0x00000008, clsName, "BepInEx <-> MelonLoader 0.7.5 Bridge v3.0.1 [F1]", 0x10CF0000, _winX, _winY, 590, winH, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            if (_hWnd == IntPtr.Zero) { _windowOpen = false; return; }
+            if (_hWnd == IntPtr.Zero) return;
 
             IntPtr hFont = CreateFontW(-14, 0, 0, 0, 500, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
             int y = 14, nextId = 100;
@@ -137,15 +188,30 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
 
             AddButton(_hWnd, "Open MLLoader\\Mods", 16, y, 145, 28, nextId++, hFont, () => OpenTarget(Path.Combine(Paths.GameRootPath, "MLLoader", "Mods")));
             AddButton(_hWnd, "Open BepInEx", 168, y, 118, 28, nextId++, hFont, () => OpenTarget(Path.Combine(Paths.GameRootPath, "BepInEx", "plugins")));
-            AddButton(_hWnd, "Open Config File", 293, y, 132, 28, nextId++, hFont, () => OpenNotepad(cfg));
-            AddButton(_hWnd, "Open Log", 432, y, 128, 28, nextId++, hFont, () => OpenTarget(Path.Combine(Paths.GameRootPath, "BepInEx", "LogOutput.log")));
-            y += 40;
+            AddButton(_hWnd, "Melon Cfg", 293, y, 76, 28, nextId++, hFont, () => OpenNotepad(cfg));
+            AddButton(_hWnd, "Bep Cfg", 373, y, 68, 28, nextId++, hFont, () => { string bc = Path.Combine(Paths.GameRootPath, "BepInEx", "config"); Directory.CreateDirectory(bc); OpenTarget(bc); });
+            AddButton(_hWnd, "Open Log", 445, y, 115, 28, nextId++, hFont, () => OpenTarget(Path.Combine(Paths.GameRootPath, "BepInEx", "LogOutput.log")));
+            y += 38;
 
-            AddLabel(_hWnd, $"=== Loaded MelonLoader Mods & Plugins ({allMelons.Count}) ===", 16, y, 540, 22, hFont); y += 24;
-            if (allMelons.Count == 0) { AddLabel(_hWnd, "No MelonLoader mods loaded yet. Drop .dll mods into MLLoader\\Mods.", 22, y, 530, 20, hFont); y += 22; }
-            else { foreach (var m in allMelons) { AddLabel(_hWnd, $"• {m.Info.Name} v{m.Info.Version} by {m.Info.Author}", 22, y, 530, 20, hFont); y += 21; } }
-            y += 12;
-            AddLabel(_hWnd, $"=== Mod Settings / MelonPreferences ({categories.Count}) ===", 16, y, 540, 22, hFont); y += 26;
+            AddButton(_hWnd, $"{(_ilModsCollapsed ? "[+]" : "[-]")}  Loaded Mods & Plugins ({totalMods})  [Melon: {allMelons.Count} | BepInEx: {userBepPlugins.Count}]", 16, y, 544, 26, nextId++, hFont, () =>
+            {
+                _ilModsCollapsed = !_ilModsCollapsed;
+                TriggerRebuild();
+            });
+            y += 30;
+            if (!_ilModsCollapsed)
+            {
+                if (totalMods == 0) { AddLabel(_hWnd, "No user mods loaded yet. Drop .dll mods into MLLoader\\Mods or BepInEx\\plugins.", 22, y, 530, 20, hFont); y += 22; }
+                else
+                {
+                    foreach (var m in allMelons) { AddLabel(_hWnd, $"• [Melon] {m.Info.Name} v{m.Info.Version}", 22, y, 530, 20, hFont); y += 21; }
+                    foreach (var bp in userBepPlugins) { AddLabel(_hWnd, $"• [BepInEx] {bp.Metadata.Name}", 22, y, 530, 20, hFont); y += 21; }
+                }
+                y += 6;
+            }
+
+            y += 6;
+            AddLabel(_hWnd, $"=== Mod Settings ({categories.Count + bepCfgCount}) ===", 16, y, 540, 22, hFont); y += 26;
             foreach (var cat in categories)
             {
                 if (cat.Entries == null || cat.Entries.Count == 0) continue;
@@ -154,11 +220,7 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
                 AddButton(_hWnd, $"{(isCollapsed ? "[+]" : "[-]")}  {cat.DisplayName ?? cat.Identifier} ({cat.Entries.Count})", 16, y, 544, 26, nextId++, hFont, () =>
                 {
                     if (_collapsedCats.Contains(catId)) _collapsedCats.Remove(catId); else _collapsedCats.Add(catId);
-                    if (GetWindowRect(_hWnd, out RECT rc2)) { _winX = rc2.L; _winY = rc2.T; }
-                    PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
-                    Thread.Sleep(80);
-                    _windowOpen = true;
-                    StartUiThread();
+                    TriggerRebuild();
                 });
                 y += 30;
                 if (isCollapsed) continue;
@@ -169,9 +231,9 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
                     object val = entry.BoxedValue;
                     if (val is bool bVal)
                     {
-                        IntPtr chk = CreateWindowExW(0, "BUTTON", label, 0x50010003, 26, y, 510, 22, _hWnd, (IntPtr)(nextId++), IntPtr.Zero, IntPtr.Zero);
-                        SendMessageW(chk, 0x0030, hFont, (IntPtr)1);
+                        IntPtr chk = CreateWindowExW(0, "BUTTON", "", 0x50010003, 26, y + 2, 18, 18, _hWnd, (IntPtr)(nextId++), IntPtr.Zero, IntPtr.Zero);
                         SendMessageW(chk, 0x00F1, (IntPtr)(bVal ? 1 : 0), IntPtr.Zero);
+                        AddLabel(_hWnd, label, 50, y + 2, 480, 20, hFont);
                         var ce = entry;
                         _saveActions.Add(() => { ce.BoxedValue = ((int)SendMessageW(chk, 0x00F0, IntPtr.Zero, IntPtr.Zero) == 1); });
                         y += 26;
@@ -188,8 +250,48 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
                     }
                 }
             }
+            foreach (var bp in userBepPlugins)
+            {
+                var plug = bp.Instance as BepInEx.Unity.IL2CPP.BasePlugin;
+                if (plug == null || plug.Config == null || plug.Config.Count == 0) continue;
+                string catKey = "bep_" + bp.Metadata.GUID;
+                bool isCollapsed = _collapsedCats.Contains(catKey);
+                AddButton(_hWnd, $"{(isCollapsed ? "[+]" : "[-]")}  [BepInEx] {bp.Metadata.Name} ({plug.Config.Count})", 16, y, 544, 26, nextId++, hFont, () =>
+                {
+                    if (_collapsedCats.Contains(catKey)) _collapsedCats.Remove(catKey); else _collapsedCats.Add(catKey);
+                    TriggerRebuild();
+                });
+                y += 30;
+                if (isCollapsed) continue;
 
-            y += 14;
+                foreach (var pair in plug.Config)
+                {
+                    string label = pair.Key.Key;
+                    var entry = pair.Value;
+                    object val = entry.BoxedValue;
+                    if (val is bool bVal)
+                    {
+                        IntPtr chk = CreateWindowExW(0, "BUTTON", "", 0x50010003, 26, y + 2, 18, 18, _hWnd, (IntPtr)(nextId++), IntPtr.Zero, IntPtr.Zero);
+                        SendMessageW(chk, 0x00F1, (IntPtr)(bVal ? 1 : 0), IntPtr.Zero);
+                        AddLabel(_hWnd, label, 50, y + 2, 480, 20, hFont);
+                        var ce = entry;
+                        _saveActions.Add(() => { ce.BoxedValue = ((int)SendMessageW(chk, 0x00F0, IntPtr.Zero, IntPtr.Zero) == 1); });
+                        y += 26;
+                    }
+                    else if (val != null)
+                    {
+                        AddLabel(_hWnd, label + ":", 26, y + 3, 230, 20, hFont);
+                        uint editStyle = (val is int || val is long || val is float || val is double || val is decimal) ? 0x50012080u : 0x50010080u;
+                        IntPtr edit = CreateWindowExW(0x00000200, "EDIT", Convert.ToString(val, CultureInfo.InvariantCulture), editStyle, 265, y, 270, 24, _hWnd, (IntPtr)(nextId++), IntPtr.Zero, IntPtr.Zero);
+                        SendMessageW(edit, 0x0030, hFont, (IntPtr)1);
+                        var ce = entry; Type tt = entry.SettingType;
+                        _saveActions.Add(() => { var sb = new StringBuilder(256); GetWindowTextW(edit, sb, sb.Capacity); try { string s = sb.ToString(); ce.BoxedValue = tt.IsEnum ? Enum.Parse(tt, s, true) : (tt == typeof(float) || tt == typeof(double) || tt == typeof(decimal)) ? Convert.ChangeType(s.Replace(',', '.'), tt, CultureInfo.InvariantCulture) : Convert.ChangeType(s, tt, CultureInfo.InvariantCulture); } catch { } });
+                        y += 28;
+                    }
+                }
+            }
+
+            y += 12;
             AddButton(_hWnd, "Save Settings", 16, y, 170, 30, nextId++, hFont, () =>
             {
                 foreach (var act in _saveActions) act();
@@ -209,17 +311,16 @@ namespace BepInEx.MelonLoader.Loader.IL2CPP
                     lines.Add("");
                 }
                 File.WriteAllLines(cfg, lines);
+                foreach (var bp in userBepPlugins) { try { (bp.Instance as BepInEx.Unity.IL2CPP.BasePlugin)?.Config?.Save(); } catch { } }
             });
             AddButton(_hWnd, "Report Bug (GitHub)", 196, y, 190, 30, nextId++, hFont, () =>
                 OpenTarget(string.Join("/", new[] { "https:/", "github.com", "GEclipseKnight", "BepInEx-MelonLoader-Bridge", "issues" })));
-            AddButton(_hWnd, "Close [F1]", 396, y, 164, 30, nextId++, hFont, () => PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero));
+            AddButton(_hWnd, "Close [F1]", 396, y, 164, 30, nextId++, hFont, () => { _reopenRequested = false; PostMessageW(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); });
 
             ShowWindow(_hWnd, 5); UpdateWindow(_hWnd);
             while (GetMessageW(out MSG msg, IntPtr.Zero, 0, 0)) { TranslateMessage(ref msg); DispatchMessageW(ref msg); }
             _hWnd = IntPtr.Zero;
-            _windowOpen = false;
         }
-
         private static void SyncFromDisk(string cfgPath) { if (!File.Exists(cfgPath)) return; try { string cur = null; foreach (string raw in File.ReadAllLines(cfgPath)) { string l = raw.Trim(); if (l.StartsWith("#")) continue; if (l.StartsWith("[") && l.EndsWith("]")) { cur = l.Substring(1, l.Length - 2); continue; } int eq = l.IndexOf('='); if (cur != null && eq > 0) { string k = l.Substring(0, eq).Trim(), v = l.Substring(eq + 1).Trim().Trim('"'); var e = ML.MelonPreferences.GetCategory(cur)?.GetEntry(k); if (e != null && e.BoxedValue != null) { Type t = e.BoxedValue.GetType(); e.BoxedValue = t.IsEnum ? Enum.Parse(t, v, true) : (t == typeof(float) || t == typeof(double) || t == typeof(decimal)) ? Convert.ChangeType(v.Replace(',', '.'), t, CultureInfo.InvariantCulture) : Convert.ChangeType(v, t, CultureInfo.InvariantCulture); } } } } catch { } }
         private static void SaveIlColor() { try { string f = Path.Combine(Paths.GameRootPath, "MLLoader", "UserData", "BridgeOverlay.cfg"); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, "Color=" + _ilColorIdx); } catch { } }
         private static void LoadIlColor() { try { string f = Path.Combine(Paths.GameRootPath, "MLLoader", "UserData", "BridgeOverlay.cfg"); if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) if (l.StartsWith("Color=")) int.TryParse(l.Substring(6), out _ilColorIdx); } catch { } }

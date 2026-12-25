@@ -27,6 +27,9 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
         private Rect _windowRect = new Rect(30, 30, 590, 520);
         private Vector2 _scroll;
         private string _statusMsg = "";
+        private string _searchQuery = "";
+        private bool _modsCollapsed = true;
+        private bool _autoCollapsedApplied = false;
         private readonly HashSet<string> _collapsedCats = new HashSet<string>();
         private readonly Dictionary<string, string> _textBuffers = new Dictionary<string, string>();
         private readonly Dictionary<string, bool> _boolBuffers = new Dictionary<string, bool>();
@@ -197,7 +200,7 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Open MLLoader\\Mods")) OpenFolder(Path.Combine(Path.Combine(Paths.GameRootPath, "MLLoader"), "Mods"));
             if (GUILayout.Button("Open BepInEx\\plugins")) OpenFolder(Path.Combine(Path.Combine(Paths.GameRootPath, "BepInEx"), "plugins"));
-            if (GUILayout.Button("Open Config File")) OpenNotepad(cfgPath);
+            if (GUILayout.Button("Melon Config")) OpenNotepad(cfgPath); if (GUILayout.Button("BepInEx Configs")) { string bc = Path.Combine(Path.Combine(Paths.GameRootPath, "BepInEx"), "config"); Directory.CreateDirectory(bc); OpenFolder(bc); }
             if (GUILayout.Button("Open Log")) OpenFolder(Path.Combine(Path.Combine(Paths.GameRootPath, "BepInEx"), "LogOutput.log"));
             GUILayout.EndHorizontal();
 
@@ -208,24 +211,51 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
 
             float scrollHeight = Mathf.Max(140f, _windowRect.height - (_showThemePanel ? 235f : 165f));
             _scroll = GUILayout.BeginScrollView(_scroll, GUI.skin.box, GUILayout.Height(scrollHeight));
-            GUILayout.Label($"=== Loaded Mods ({mods.Count}) & Plugins ({plugins.Count}) ===");
-            if (mods.Count == 0 && plugins.Count == 0)
-                GUILayout.Label("No MelonLoader mods loaded. Drop .dll mods into MLLoader\\Mods and restart.");
-            else
+                        var bepPlugins = BepInEx.Bootstrap.Chainloader.PluginInfos;
+            int userBepCount = 0;
+            foreach (var kv in bepPlugins) if (!kv.Key.Contains("MelonLoader.Loader")) userBepCount++;
+            int totalMods = mods.Count + plugins.Count + userBepCount;
+
+            if (GUILayout.Button($"{(_modsCollapsed ? "[+]" : "[-]")} Loaded Mods & Plugins ({totalMods})  [Melon: {mods.Count + plugins.Count} | BepInEx: {userBepCount}]", GUI.skin.box, GUILayout.ExpandWidth(true)))
+                _modsCollapsed = !_modsCollapsed;
+
+            if (!_modsCollapsed)
             {
-                foreach (var p in plugins) GUILayout.Label($"[Plugin] {p.Info.Name} v{p.Info.Version} by {p.Info.Author}");
-                foreach (var m in mods) GUILayout.Label($"[Mod] {m.Info.Name} v{m.Info.Version} by {m.Info.Author}");
+                if (totalMods == 0)
+                    GUILayout.Label("  No user mods loaded yet. Drop .dll mods into MLLoader\\Mods or BepInEx\\plugins.");
+                else
+                {
+                    foreach (var p in plugins) GUILayout.Label($"  • [MelonPlugin] {p.Info.Name} v{p.Info.Version}");
+                    foreach (var m in mods) GUILayout.Label($"  • [MelonMod] {m.Info.Name} v{m.Info.Version}");
+                    foreach (var kv in bepPlugins)
+                    {
+                        if (kv.Key.Contains("MelonLoader.Loader")) continue;
+                        var meta = kv.Value.Metadata;
+                        GUILayout.Label($"  • [BepInEx] {meta.Name} v{meta.Version}");
+                    }
+                }
             }
 
-            GUILayout.Space(10);
-            GUILayout.Label($"=== Mod Settings / MelonPreferences ({categories.Count}) ===");
-            if (categories.Count == 0)
+            GUILayout.Space(8);
+            int bepCfgCats = 0; foreach (var kv in bepPlugins) if (!kv.Key.Contains("MelonLoader.Loader") && kv.Value.Instance != null && kv.Value.Instance.Config.Count > 0) bepCfgCats++;
+            if (!_autoCollapsedApplied && (categories.Count + bepCfgCats) > 5)
+            {
+                foreach (var c in categories) _collapsedCats.Add(c.Identifier); foreach (var kv in bepPlugins) _collapsedCats.Add("bep_" + kv.Key);
+                _autoCollapsedApplied = true;
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Mod Settings ({categories.Count + bepCfgCats})", GUILayout.Width(135));
+            GUILayout.Label("Search:", GUILayout.Width(50));
+            _searchQuery = GUILayout.TextField(_searchQuery, GUILayout.ExpandWidth(true));
+            if (!string.IsNullOrEmpty(_searchQuery) && GUILayout.Button("X", GUILayout.Width(24))) _searchQuery = "";
+            GUILayout.EndHorizontal();
+            if (categories.Count == 0 && bepCfgCats == 0)
                 GUILayout.Label("Loaded mods have not registered any configurable settings.");
             else
             {
                 foreach (var cat in categories)
                 {
-                    if (cat.Entries == null || cat.Entries.Count == 0) continue;
+                    if (cat.Entries == null || cat.Entries.Count == 0) continue; string cTitle = cat.DisplayName ?? cat.Identifier; if (!string.IsNullOrEmpty(_searchQuery) && cTitle.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0) continue;
                     GUILayout.Space(4);
                     bool isCollapsed = _collapsedCats.Contains(cat.Identifier);
                     if (GUILayout.Button($"{(isCollapsed ? "[+]" : "[-]")} {cat.DisplayName ?? cat.Identifier} ({cat.Entries.Count})", GUI.skin.box, GUILayout.ExpandWidth(true)))
@@ -266,6 +296,64 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
                     }
                 }
             }
+                        // Настройки плагинов BepInEx (BepInEx\config\*.cfg)
+            foreach (var kv in bepPlugins)
+            {
+                if (kv.Key.Contains("MelonLoader.Loader") || kv.Value.Instance == null) continue;
+                var cfgFile = kv.Value.Instance.Config;
+                if (cfgFile == null || cfgFile.Count == 0) continue;
+
+                string modName = kv.Value.Metadata.Name;
+                string catKey = "bep_" + kv.Key;
+                string cTitle = $"[BepInEx] {modName}";
+                if (!string.IsNullOrEmpty(_searchQuery) && cTitle.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                GUILayout.Space(4);
+                bool isCollapsed = _collapsedCats.Contains(catKey);
+                if (GUILayout.Button($"{(isCollapsed ? "[+]" : "[-]")} {cTitle} ({cfgFile.Count})", GUI.skin.box, GUILayout.ExpandWidth(true)))
+                {
+                    if (isCollapsed) _collapsedCats.Remove(catKey); else _collapsedCats.Add(catKey);
+                }
+                if (isCollapsed) continue;
+
+                foreach (var pair in cfgFile)
+                {
+                    var entry = pair.Value;
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Space(12);
+                    GUILayout.Label(pair.Key.Key, GUILayout.Width(210));
+                    object val = entry.BoxedValue;
+                    string key = catKey + "." + pair.Key.Section + "." + pair.Key.Key;
+
+                    if (val is bool bVal)
+                    {
+                        if (!_boolBuffers.ContainsKey(key)) _boolBuffers[key] = bVal;
+                        bool curB = _boolBuffers[key];
+                        bool newVal = GUILayout.Toggle(curB, curB ? "Enabled" : "Disabled");
+                        if (newVal != curB) { _boolBuffers[key] = newVal; entry.BoxedValue = newVal; }
+                    }
+                    else if (val != null)
+                    {
+                        if (!_textBuffers.ContainsKey(key)) _textBuffers[key] = Convert.ToString(val, CultureInfo.InvariantCulture);
+                        string newStr = GUILayout.TextField(_textBuffers[key], GUILayout.ExpandWidth(true));
+                        if (newStr != _textBuffers[key])
+                        {
+                            Type vt = entry.SettingType;
+                            if (vt == typeof(int) || vt == typeof(long) || vt == typeof(short) || vt == typeof(byte)) newStr = Regex.Replace(newStr, "[^0-9-]", "");
+                            else if (vt == typeof(float) || vt == typeof(double) || vt == typeof(decimal)) newStr = Regex.Replace(newStr, "[^0-9.,-]", "");
+                            _textBuffers[key] = newStr;
+                            try
+                            {
+                                if (vt.IsEnum) entry.BoxedValue = Enum.Parse(vt, newStr, true);
+                                else if (vt == typeof(float) || vt == typeof(double) || vt == typeof(decimal)) entry.BoxedValue = Convert.ChangeType(newStr.Replace(',', '.'), vt, CultureInfo.InvariantCulture);
+                                else entry.BoxedValue = Convert.ChangeType(newStr, vt, CultureInfo.InvariantCulture);
+                            }
+                            catch { }
+                        }
+                    }
+                    GUILayout.EndHorizontal();
+                }
+            }
             GUILayout.EndScrollView();
 
             GUILayout.Space(4);
@@ -278,7 +366,7 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
                     var lines = new List<string>();
                     foreach (var cat in categories)
                     {
-                        if (cat.Entries == null || cat.Entries.Count == 0) continue;
+                        if (cat.Entries == null || cat.Entries.Count == 0) continue; string cTitle = cat.DisplayName ?? cat.Identifier; if (!string.IsNullOrEmpty(_searchQuery) && cTitle.IndexOf(_searchQuery, StringComparison.OrdinalIgnoreCase) < 0) continue;
                         lines.Add("[" + cat.Identifier + "]");
                         foreach (var entry in cat.Entries)
                         {
@@ -291,8 +379,8 @@ namespace BepInEx.MelonLoader.Loader.UnityMono
                         }
                         lines.Add("");
                     }
-                    File.WriteAllLines(cfgPath, lines.ToArray());
-                    _statusMsg = "Saved to MLLoader\\UserData\\MelonPreferences.cfg!";
+                    File.WriteAllLines(cfgPath, lines.ToArray()); foreach (var kv in bepPlugins) { try { if (!kv.Key.Contains("MelonLoader.Loader") && kv.Value.Instance != null) kv.Value.Instance.Config.Save(); } catch { } }
+                    _statusMsg = "Saved MelonLoader & BepInEx settings!";
                 }
                 catch (Exception ex) { _statusMsg = "Save error: " + ex.Message; }
             }
