@@ -1,6 +1,4 @@
-﻿<p align="center">
-  <img src="assets/banner.svg" alt="BepInEx + MelonLoader 0.7.5 Bridge" width="100%">
-</p>
+﻿![BepInEx + MelonLoader 0.7.5 Bridge](banner.svg)
 
 <p align="center">
   <img src="logo.jpg" width="260">
