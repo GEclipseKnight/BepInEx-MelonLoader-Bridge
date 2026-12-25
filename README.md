@@ -1,5 +1,5 @@
 ﻿<p align="center">
-  <img src="https://githubusercontent.com" alt="BepInEx + MelonLoader 0.7.5 Bridge" width="100%">
+  <img src="assets/banner.svg" alt="BepInEx + MelonLoader 0.7.5 Bridge" width="100%">
 </p>
 
 <p align="center">
