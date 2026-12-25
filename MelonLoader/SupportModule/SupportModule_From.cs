@@ -1,4 +1,4 @@
-namespace MelonLoader
+﻿namespace MelonLoader
 {
     internal class SupportModule_From : ISupportModule_From
     {
@@ -35,10 +35,10 @@ namespace MelonLoader
             Core.Quit();
         }
 
-        public void SetUnhollowerSupportInterface(UnhollowerSupport.Interface unhollower)
+        public void SetInteropSupportInterface(InteropSupport.Interface interop)
         {
-            if (UnhollowerSupport.SMInterface == null)
-                UnhollowerSupport.SMInterface = unhollower;
+            if (InteropSupport.SMInterface == null)
+                InteropSupport.SMInterface = interop;
         }
     }
 }

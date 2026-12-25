@@ -1,4 +1,5 @@
-using MelonLoader.InternalUtils;
+﻿using MelonLoader.InternalUtils;
+using Semver;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -6,6 +7,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using MelonLoader.Logging;
+using HarmonyLib;
+
 #pragma warning disable 0618
 
 namespace MelonLoader
@@ -14,16 +18,28 @@ namespace MelonLoader
     {
         #region Static
 
+        /// <summary>
+        /// Called once a Melon is fully registered.
+        /// </summary>
         public static readonly MelonEvent<MelonBase> OnMelonRegistered = new();
 
+        /// <summary>
+        /// Called when a Melon unregisters.
+        /// </summary>
         public static readonly MelonEvent<MelonBase> OnMelonUnregistered = new();
 
+        /// <summary>
+        /// Called before a Melon starts initializing.
+        /// </summary>
         public static readonly MelonEvent<MelonBase> OnMelonInitializing = new();
 
         public static ReadOnlyCollection<MelonBase> RegisteredMelons => _registeredMelons.AsReadOnly();
         internal static List<MelonBase> _registeredMelons = new();
 
-        public static T CreateWrapper<T>(string name, string author, string version, MelonGameAttribute[] games = null, MelonProcessAttribute[] processes = null, int priority = 0, ConsoleColor? color = null, ConsoleColor? authorColor = null, string id = null) where T : MelonBase, new()
+        /// <summary>
+        /// Creates a new Melon instance for a Wrapper.
+        /// </summary>
+        public static T CreateWrapper<T>(string name, string author, string version, MelonGameAttribute[] games = null, MelonProcessAttribute[] processes = null, int priority = 0, ColorARGB? color = null, ColorARGB? authorColor = null, string id = null) where T : MelonBase, new()
         {
             var melon = new T
             {
@@ -41,6 +57,9 @@ namespace MelonLoader
             return melon;
         }
 
+        /// <summary>
+        /// Registers a List of Melons in the right order.
+        /// </summary>
         public static void RegisterSorted<T>(IEnumerable<T> melons) where T : MelonBase
         {
             if (melons == null)
@@ -49,7 +68,7 @@ namespace MelonLoader
             var collection = melons.ToList();
             SortMelons(ref collection);
 
-            foreach (var m in melons)
+            foreach (var m in collection)
                 m.Register();
         }
 
@@ -70,88 +89,198 @@ namespace MelonLoader
         public readonly MelonEvent OnRegister = new();
         public readonly MelonEvent OnUnregister = new();
 
+        /// <summary>
+        /// MelonAssembly of the Melon.
+        /// </summary>
         public MelonAssembly MelonAssembly { get; internal set; }
 
+        /// <summary>
+        /// Priority of the Melon.
+        /// </summary>
         public int Priority { get; internal set; }
 
-        public ConsoleColor ConsoleColor { get; internal set; }
+        /// <summary>
+        /// Console Color of the Melon.
+        /// </summary>
+        public ColorARGB ConsoleColor { get; internal set; }
 
-        public ConsoleColor AuthorConsoleColor { get; internal set; }
+        /// <summary>
+        /// Console Color of the Author that made this melon.
+        /// </summary>
+        public ColorARGB AuthorConsoleColor { get; internal set; }
 
+        /// <summary>
+        /// Info Attribute of the Melon.
+        /// </summary>
         public MelonInfoAttribute Info { get; internal set; }
 
+        /// <summary>
+        /// AdditionalCredits Attribute of the Melon
+        /// </summary>
+        public MelonAdditionalCreditsAttribute AdditionalCredits { get; internal set; }
+
+        /// <summary>
+        /// Process Attributes of the Melon.
+        /// </summary>
         public MelonProcessAttribute[] SupportedProcesses
         {
             get => _processes;
             internal set => _processes = (value == null || value.Any(x => x.Universal)) ? new MelonProcessAttribute[0] : value;
         }
 
+        /// <summary>
+        /// Game Attributes of the Melon.
+        /// </summary>
         public MelonGameAttribute[] Games
         {
             get => _games;
             internal set => _games = (value == null || value.Any(x => x.Universal)) ? new MelonGameAttribute[0] : value;
         }
 
+        /// <summary>
+        /// Game Version Attributes of the Melon.
+        /// </summary>
         public MelonGameVersionAttribute[] SupportedGameVersions
         {
             get => _gameVersions;
             internal set => _gameVersions = (value == null || value.Any(x => x.Universal)) ? new MelonGameVersionAttribute[0] : value;
         }
 
+        /// <summary>
+        /// Optional Dependencies Attribute of the Melon.
+        /// </summary>
         public MelonOptionalDependenciesAttribute OptionalDependencies { get; internal set; }
 
+        /// <summary>
+        /// Platform Attribute of the Melon.
+        /// </summary>
         public MelonPlatformAttribute SupportedPlatforms { get; internal set; }
 
+        /// <summary>
+        /// Platform Attribute of the Melon.
+        /// </summary>
         public MelonPlatformDomainAttribute SupportedDomain { get; internal set; }
 
+        /// <summary>
+        /// Verify Loader Version Attribute of the Melon.
+        /// </summary>
         public VerifyLoaderVersionAttribute SupportedMLVersion { get; internal set; }
 
+        /// <summary>
+        /// Verify Build Version Attribute of the Melon.
+        /// </summary>
         public VerifyLoaderBuildAttribute SupportedMLBuild { get; internal set; }
 
+        /// <summary>
+        /// Auto-Created Harmony Instance of the Melon.
+        /// </summary>
         public HarmonyLib.Harmony HarmonyInstance { get; internal set; }
 
+        /// <summary>
+        /// Auto-Created MelonLogger Instance of the Melon.
+        /// </summary>
         public MelonLogger.Instance LoggerInstance { get; internal set; }
 
+        /// <summary>
+        /// Optional ID of the Melon.
+        /// </summary>
         public string ID { get; internal set; }
 
+        /// <summary>
+        /// <see langword="true"/> if the Melon is registered.
+        /// </summary>
         public bool Registered { get; private set; }
 
+        /// <summary>
+        /// Name of the current Melon Type.
+        /// </summary>
         public abstract string MelonTypeName { get; }
 
         #region Callbacks
 
+        /// <summary>
+        /// Runs before Support Module Initialization and after Assembly Generation for Il2Cpp Games.
+        /// </summary>
         public virtual void OnPreSupportModule() { }
 
+        /// <summary>
+        /// Runs once per frame.
+        /// </summary>
         public virtual void OnUpdate() { }
 
+        /// <summary>
+        /// Can run multiple times per frame. Mostly used for Physics.
+        /// </summary>
         public virtual void OnFixedUpdate() { }
 
+        /// <summary>
+        /// Runs once per frame, after <see cref="OnUpdate"/>.
+        /// </summary>
         public virtual void OnLateUpdate() { }
 
+        /// <summary>
+        /// Can run multiple times per frame. Mostly used for Unity's IMGUI.
+        /// </summary>
         public virtual void OnGUI() { }
 
+        /// <summary>
+        /// Runs on a quit request. It is possible to abort the request in this callback.
+        /// </summary>
         public virtual void OnApplicationQuit() { }
 
+        /// <summary>
+        /// Runs when Melon Preferences get saved.
+        /// </summary>
         public virtual void OnPreferencesSaved() { }
 
+        /// <summary>
+        /// Runs when Melon Preferences get saved. Gets passed the Preferences's File Path.
+        /// </summary>
         public virtual void OnPreferencesSaved(string filepath) { }
 
+        /// <summary>
+        /// Runs when Melon Preferences get loaded.
+        /// </summary>
         public virtual void OnPreferencesLoaded() { }
 
+        /// <summary>
+        /// Runs when Melon Preferences get loaded. Gets passed the Preferences's File Path.
+        /// </summary>
         public virtual void OnPreferencesLoaded(string filepath) { }
 
+        /// <summary>
+        /// Runs when the Melon is registered. Executed before the Melon's info is printed to the console. This callback should only be used a constructor for the Melon.
+        /// </summary>
+        /// <remarks>
+        /// Please note that this callback may run before the Support Module is loaded.
+        /// <br>As a result, using unhollowed assemblies may not be possible yet and you would have to override <see cref="OnInitializeMelon"/> instead.</br>
+        /// </remarks>
         public virtual void OnEarlyInitializeMelon() { }
 
+        /// <summary>
+        /// Runs after the Melon has registered. This callback waits until MelonLoader has fully initialized (<see cref="MelonEvents.OnApplicationStart"/>).
+        /// </summary>
         public virtual void OnInitializeMelon() { }
 
+        /// <summary>
+        /// Runs after <see cref="OnInitializeMelon"/>. This callback waits until Unity has invoked the first 'Start' messages (<see cref="MelonEvents.OnApplicationLateStart"/>).
+        /// </summary>
         public virtual void OnLateInitializeMelon() { }
 
+        /// <summary>
+        /// Runs when the Melon is unregistered. Also runs before the Application is closed (<see cref="MelonEvents.OnApplicationDefiniteQuit"/>).
+        /// </summary>
         public virtual void OnDeinitializeMelon() { }
 
         #endregion
 
         public Incompatibility[] FindIncompatiblities(MelonGameAttribute game, string processName, string gameVersion,
             string mlVersion, string mlBuildHashCode, MelonPlatformAttribute.CompatiblePlatforms platform,
+            MelonPlatformDomainAttribute.CompatibleDomains domain)
+            => FindIncompatiblities(game, processName, gameVersion, SemVersion.Parse(mlVersion), mlBuildHashCode, platform, domain);
+
+        public Incompatibility[] FindIncompatiblities(MelonGameAttribute game, string processName, string gameVersion,
+            SemVersion mlVersion, string mlBuildHashCode, MelonPlatformAttribute.CompatiblePlatforms platform,
             MelonPlatformDomainAttribute.CompatibleDomains domain)
         {
             var result = new List<Incompatibility>();
@@ -184,7 +313,13 @@ namespace MelonLoader
 
         public Incompatibility[] FindIncompatiblitiesFromContext()
         {
-            return FindIncompatiblities(MelonUtils.CurrentGameAttribute, Process.GetCurrentProcess().ProcessName, MelonUtils.GameVersion, BuildInfo.Version, MelonUtils.HashCode, MelonUtils.CurrentPlatform, MelonUtils.CurrentDomain);
+            return FindIncompatiblities(MelonUtils.CurrentGameAttribute,
+                Process.GetCurrentProcess().ProcessName, 
+                UnityInformationHandler.GameVersion, 
+                Properties.BuildInfo.VersionNumber, 
+                MelonUtils.HashCode, 
+                MelonUtils.CurrentPlatform,
+                MelonUtils.CurrentDomain);
         }
 
         public static void PrintIncompatibilities(Incompatibility[] incompatibilities, MelonBase melon)
@@ -192,56 +327,59 @@ namespace MelonLoader
             if (incompatibilities == null || incompatibilities.Length == 0)
                 return;
 
-            MelonLogger.WriteLine(ConsoleColor.Red);
-            MelonLogger.Msg(ConsoleColor.DarkRed, $"'{melon.Info.Name} v{melon.Info.Version}' is incompatible:");
+            MelonLogger.WriteLine(ColorARGB.Red);
+            MelonLogger.MsgDirect(ColorARGB.DarkRed, $"'{melon.Info.Name} v{melon.Info.Version}' is incompatible:");
             if (incompatibilities.Contains(Incompatibility.Game))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following Games:");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following Games:");
 
                 foreach (var g in melon.Games)
-                    MelonLogger.Msg($"    - '{g.Name}' by {g.Developer}");
+                    MelonLogger.MsgDirect($"    - '{g.Name}' by {g.Developer}");
             }
             if (incompatibilities.Contains(Incompatibility.GameVersion))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following Game Versions:");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following Game Versions:");
 
                 foreach (var g in melon.SupportedGameVersions)
-                    MelonLogger.Msg($"    - {g.Version}");
+                    MelonLogger.MsgDirect($"    - {g.Version}");
             }
             if (incompatibilities.Contains(Incompatibility.ProcessName))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following Process Names:");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following Process Names:");
 
                 foreach (var p in melon.SupportedProcesses)
-                    MelonLogger.Msg($"    - '{p.EXE_Name}'");
+                    MelonLogger.MsgDirect($"    - '{p.EXE_Name}'");
             }
             if (incompatibilities.Contains(Incompatibility.Platform))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following Platforms:");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following Platforms:");
 
                 foreach (var p in melon.SupportedPlatforms.Platforms)
-                    MelonLogger.Msg($"    - {p}");
+                    MelonLogger.MsgDirect($"    - {p}");
             }
             if (incompatibilities.Contains(Incompatibility.Domain))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following Domain:");
-                MelonLogger.Msg($"    - {melon.SupportedDomain.Domain}");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following Domain:");
+                MelonLogger.MsgDirect($"    - {melon.SupportedDomain.Domain}");
             }
             if (incompatibilities.Contains(Incompatibility.MLVersion))
             {
-                MelonLogger.Msg($"- {melon.Info.Name}  is only compatible with the following MelonLoader Versions:");
-                MelonLogger.Msg($"    - {melon.SupportedMLVersion.SemVer}{(melon.SupportedMLVersion.IsMinimum ? " or higher" : "")}");
+                MelonLogger.MsgDirect($"- {melon.Info.Name}  is only compatible with the following MelonLoader Versions:");
+                MelonLogger.MsgDirect($"    - {melon.SupportedMLVersion.SemVer}{(melon.SupportedMLVersion.IsMinimum ? " or higher" : "")}");
             }
             if (incompatibilities.Contains(Incompatibility.MLBuild))
             {
-                MelonLogger.Msg($"- {melon.Info.Name} is only compatible with the following MelonLoader Build Hash Codes:");
-                MelonLogger.Msg($"    - {melon.SupportedMLBuild.HashCode}");
+                MelonLogger.MsgDirect($"- {melon.Info.Name} is only compatible with the following MelonLoader Build Hash Codes:");
+                MelonLogger.MsgDirect($"    - {melon.SupportedMLBuild.HashCode}");
             }
 
-            MelonLogger.WriteLine(ConsoleColor.Red);
+            MelonLogger.WriteLine(ColorARGB.Red);
             MelonLogger.WriteSpacer();
         }
 
+        /// <summary>
+        /// Registers the Melon.
+        /// </summary>
         public bool Register()
         {
             if (Registered)
@@ -249,7 +387,7 @@ namespace MelonLoader
 
             if (FindMelon(Info.Name, Info.Author) != null)
             {
-                MelonLogger.Warning($"Failed to register {MelonTypeName} '{Location}': A Melon with the same Name and Author is already registered!");
+                MelonLogger.Warning($"Failed to register {MelonTypeName} '{MelonAssembly.Location}': A Melon with the same Name and Author is already registered!");
                 return false;
             }
 
@@ -263,10 +401,21 @@ namespace MelonLoader
             OnMelonInitializing.Invoke(this);
 
             LoggerInstance ??= new MelonLogger.Instance(string.IsNullOrEmpty(ID) ? Info.Name : $"{ID}:{Info.Name}", ConsoleColor);
-            HarmonyInstance ??= new HarmonyLib.Harmony($"{Assembly.FullName}:{Info.Name}");
+            HarmonyInstance ??= new HarmonyLib.Harmony($"{MelonAssembly.Assembly.FullName}:{Info.Name}");
 
             Registered = true; // this has to be true before the melon can subscribe to any events
-            RegisterCallbacks();
+
+            try
+            {
+                RegisterCallbacks();
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"Failed to register {MelonTypeName} '{MelonAssembly.Location}': Melon failed to register its callbacks!");
+                MelonLogger.Error(ex.ToString());
+                Registered = false;
+                return false;
+            }
 
             try
             {
@@ -274,7 +423,7 @@ namespace MelonLoader
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"Failed to register {MelonTypeName} '{Location}': Melon failed to initialize!");
+                MelonLogger.Error($"Failed to register {MelonTypeName} '{MelonAssembly.Location}': Melon failed to initialize!");
                 MelonLogger.Error(ex.ToString());
                 Registered = false;
                 return false;
@@ -303,10 +452,30 @@ namespace MelonLoader
             return true;
         }
 
-        private void HarmonyInit()
+        internal void HarmonyInit()
         {
-            if (!MelonAssembly.HarmonyDontPatchAll)
-                HarmonyInstance.PatchAll(MelonAssembly.Assembly);
+            if (MelonAssembly.HarmonyDontPatchAll)
+                return;
+
+            var allTypes = MelonAssembly.Assembly.GetValidTypes();
+            foreach (var type in allTypes)
+            {
+                try
+                {
+                    // Harmony.PatchAll(Assembly) sets allowUnannotatedType to false
+                    // Harmony.PatchAll(Type) sets allowUnannotatedType to true
+                    // This mimics the behavior of Harmony.PatchAll(Assembly)
+                    var proc = HarmonyInstance.CreateClassProcessor(type, false);
+                    var patches = proc.Patch();
+                    if (MelonDebug.IsEnabled() && (patches != null) && (patches.Count > 0))
+                        LoggerInstance.Msg($"HarmonyInit PatchAll: {type.FullName}");
+                }
+                catch (Exception ex)
+                {
+                    LoggerInstance.Error($"Failed to HarmonyInit PatchAll: {type.FullName}");
+                    LoggerInstance.Error(ex);
+                }
+            }
         }
 
         private void LoaderInitialized()
@@ -335,16 +504,34 @@ namespace MelonLoader
             MelonEvents.OnLateUpdate.Subscribe(OnLateUpdate, Priority);
             MelonEvents.OnGUI.Subscribe(OnGUI, Priority);
             MelonEvents.OnFixedUpdate.Subscribe(OnFixedUpdate, Priority);
-            MelonEvents.OnApplicationLateStart.Subscribe(OnApplicationLateStart, Priority);
+
+#pragma warning disable CS0612 // Type or member is obsolete
+            RegisterObsoleteCallbacks();
+#pragma warning restore CS0612 // Type or member is obsolete
 
             MelonPreferences.OnPreferencesLoaded.Subscribe(PrefsLoaded, Priority);
             MelonPreferences.OnPreferencesSaved.Subscribe(PrefsSaved, Priority);
+        }
+
+        [Obsolete]
+        private void RegisterObsoleteCallbacks()
+        {
+            MelonEvents.OnApplicationLateStart.Subscribe(OnApplicationLateStart, Priority);
         }
 
         private void PrefsSaved(string path)
         {
             OnPreferencesSaved(path);
             OnPreferencesSaved();
+
+#pragma warning disable CS0612 // Type or member is obsolete
+            PrefsSavedObsoleteCallback();
+#pragma warning restore CS0612 // Type or member is obsolete
+        }
+
+        [Obsolete]
+        private void PrefsSavedObsoleteCallback()
+        {
             OnModSettingsApplied();
         }
 
@@ -354,11 +541,18 @@ namespace MelonLoader
             OnPreferencesLoaded();
         }
 
+        /// <summary>
+        /// Tries to find a registered Melon that matches the given Info.
+        /// </summary>
         public static MelonBase FindMelon(string melonName, string melonAuthor)
         {
             return _registeredMelons.Find(x => x.Info.Name == melonName && x.Info.Author == melonAuthor);
         }
 
+        /// <summary>
+        /// Unregisters the Melon and all other Melons located in the same Assembly.
+        /// <para>This only unsubscribes the Melons from all Callbacks/<see cref="MelonEvent"/>s and unpatches all Methods that were patched by Harmony, but doesn't actually unload the whole Assembly.</para>
+        /// </summary>
         public void Unregister(string reason = null, bool silent = false)
         {
             if (!Registered)
@@ -378,7 +572,7 @@ namespace MelonLoader
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"Failed to properly unregister {MelonTypeName} '{Location}': Melon failed to deinitialize!");
+                MelonLogger.Error($"Failed to properly unregister {MelonTypeName} '{MelonAssembly.Location}': Melon failed to deinitialize!");
                 MelonLogger.Error(ex.ToString());
             }
 
@@ -397,28 +591,28 @@ namespace MelonLoader
 
         private void PrintLoadInfo()
         {
-            MelonLogger.WriteLine(ConsoleColor.DarkGreen);
+            MelonLogger.WriteLine(ColorARGB.DarkGreen);
             
-            MelonLogger.Internal_PrintModName(ConsoleColor, AuthorConsoleColor, Info.Name, Info.Author, Info.Version, ID);
-            MelonLogger.Msg(ConsoleColor.DarkGray, $"Assembly: {Path.GetFileName(MelonAssembly.Location)}");
+            MelonLogger.PrintModName(ConsoleColor, AuthorConsoleColor, Info.Name, Info.Author, AdditionalCredits?.Credits, Info.Version, ID);
+            MelonLogger.MsgDirect(ColorARGB.DarkGray, $"Assembly: {Path.GetFileName(MelonAssembly.Location)}");
 
-            MelonLogger.WriteLine(ConsoleColor.DarkGreen);
+            MelonLogger.WriteLine(ColorARGB.DarkGreen);
         }
 
         private void PrintUnloadInfo(string reason)
         {
-            MelonLogger.WriteLine(ConsoleColor.DarkRed);
+            MelonLogger.WriteLine(ColorARGB.DarkRed);
 
-            MelonLogger.Msg(ConsoleColor.DarkGray, MelonTypeName + " deinitialized:");
-            MelonLogger.Internal_PrintModName(ConsoleColor, AuthorConsoleColor, Info.Name, Info.Author, Info.Version, ID);
+            MelonLogger.MsgDirect(ColorARGB.DarkGray, MelonTypeName + " deinitialized:");
+            MelonLogger.PrintModName(ConsoleColor, AuthorConsoleColor, Info.Name, Info.Author, AdditionalCredits?.Credits, Info.Version, ID);
 
             if (!string.IsNullOrEmpty(reason))
             {
-                MelonLogger.Msg(string.Empty);
-                MelonLogger.Msg($"Reason: '{reason}'");
+                MelonLogger.MsgDirect(string.Empty);
+                MelonLogger.MsgDirect($"Reason: '{reason}'");
             }
 
-            MelonLogger.WriteLine(ConsoleColor.DarkRed);
+            MelonLogger.WriteLine(ColorARGB.DarkRed);
         }
 
         public static void ExecuteAll(LemonAction<MelonBase> func, bool unregisterOnFail = false, string unregistrationReason = null)
@@ -480,35 +674,36 @@ namespace MelonLoader
 
         #region Obsolete Members
 
+        [Obsolete]
         private Harmony.HarmonyInstance _OldHarmonyInstance;
 
-        [Obsolete("Please use either the OnLateInitializeMelon callback, or the 'MelonEvents::OnApplicationLateStart' event instead.")]
+        [Obsolete("Please use either the OnLateInitializeMelon callback, or the 'MelonEvents::OnApplicationLateStart' event instead. This will be removed in a future update.", true)]
         public virtual void OnApplicationLateStart() { }
 
-        [Obsolete("For mods, use OnInitializeMelon instead. For plugins, use OnPreModsLoaded instead.")]
+        [Obsolete("For mods, use OnInitializeMelon instead. For plugins, use OnPreModsLoaded instead. This will be removed in a future update.", true)]
         public virtual void OnApplicationStart() { }
 
-        [Obsolete("Please use OnPreferencesSaved instead.")]
+        [Obsolete("Please use OnPreferencesSaved instead. This will be removed in a future update.", true)]
         public virtual void OnModSettingsApplied() { }
 
-        [Obsolete("Please use HarmonyInstance instead.")]
+        [Obsolete("Please use HarmonyInstance instead. This will be removed in a future update.", true)]
 #pragma warning disable IDE1006 // Naming Styles
         public Harmony.HarmonyInstance harmonyInstance { get { _OldHarmonyInstance ??= new Harmony.HarmonyInstance(HarmonyInstance.Id); return _OldHarmonyInstance; } }
 #pragma warning restore IDE1006 // Naming Styles
 
-        [Obsolete("Please use HarmonyInstance instead.")]
+        [Obsolete("Please use HarmonyInstance instead. This will be removed in a future update.", true)]
         public Harmony.HarmonyInstance Harmony { get { _OldHarmonyInstance ??= new Harmony.HarmonyInstance(HarmonyInstance.Id); return _OldHarmonyInstance; } }
 
-        [Obsolete("Please use MelonAssembly.Assembly instead.")]
+        [Obsolete("Please use MelonAssembly.Assembly instead. This will be removed in a future update.", true)]
         public Assembly Assembly => MelonAssembly.Assembly;
 
-        [Obsolete("Please use MelonAssembly.HarmonyDontPatchAll instead.")]
+        [Obsolete("Please use MelonAssembly.HarmonyDontPatchAll instead. This will be removed in a future update.", true)]
         public bool HarmonyDontPatchAll => MelonAssembly.HarmonyDontPatchAll;
 
-        [Obsolete("Please use MelonAssembly.Hash instead.")]
+        [Obsolete("Please use MelonAssembly.Hash instead. This will be removed in a future update.", true)]
         public string Hash => MelonAssembly.Hash;
 
-        [Obsolete("Please use MelonAssembly.Location instead.")]
+        [Obsolete("Please use MelonAssembly.Location instead. This will be removed in a future update.", true)]
         public string Location => MelonAssembly.Location;
 
         #endregion

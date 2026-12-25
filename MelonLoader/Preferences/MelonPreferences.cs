@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using MelonLoader.Preferences;
+using MelonLoader.Utils;
 using Tomlet.Exceptions;
 
 namespace MelonLoader
@@ -12,16 +13,28 @@ namespace MelonLoader
         public static readonly List<MelonPreferences_ReflectiveCategory> ReflectiveCategories = new List<MelonPreferences_ReflectiveCategory>();
         public static readonly TomlMapper Mapper = new TomlMapper();
 
+        /// <summary>
+        /// Occurs when a Preferences File has been loaded.
+        /// <para>
+        /// <see cref="string"/>: Path of the Preferences File.
+        /// </para>
+        /// </summary>
         public static readonly MelonEvent<string> OnPreferencesLoaded = new MelonEvent<string>();
 
+        /// <summary>
+        /// Occurs when a Preferences File has been saved.
+        /// <para>
+        /// <see cref="string"/>: Path of the Preferences File.
+        /// </para>
+        /// </summary>
         public static readonly MelonEvent<string> OnPreferencesSaved = new MelonEvent<string>();
 
         internal static List<Preferences.IO.File> PrefFiles = new List<Preferences.IO.File>();
         internal static Preferences.IO.File DefaultFile = null;
 
         static MelonPreferences() => DefaultFile = new Preferences.IO.File(
-            Path.Combine(MelonUtils.UserDataDirectory, "MelonPreferences.cfg"),
-            Path.Combine(MelonUtils.UserDataDirectory, "modprefs.ini"));
+            Path.Combine(MelonEnvironment.UserDataDirectory, "MelonPreferences.cfg"),
+            Path.Combine(MelonEnvironment.UserDataDirectory, "modprefs.ini"));
 
         public static void Load()
         {
@@ -91,10 +104,7 @@ namespace MelonLoader
                         category.LoadDefaults();
                         continue;
                     }
-
                     category.Load(table);
-
-                    OnPreferencesLoaded.Invoke(currentFile.FilePath);
                 }
             }
 
@@ -107,6 +117,8 @@ namespace MelonLoader
             {
                 foreach (MelonPreferences_Category category in Categories)
                 {
+                    if (!category.ShouldSave)
+                        continue;
                     Preferences.IO.File currentFile = category.File;
                     if (currentFile == null)
                         currentFile = DefaultFile;
@@ -148,9 +160,7 @@ namespace MelonLoader
                     {
                         MelonLogger.Error($"Error while Saving Preferences to {file.FilePath}: {ex}");
                         file.WasError = true;
-                        continue;
                     }
-                    OnPreferencesSaved.Invoke(file.FilePath);
                 }
             }
 
@@ -169,7 +179,7 @@ namespace MelonLoader
             MelonPreferences_Category category = GetCategory(identifier);
             if (category != null)
                 return category;
-            return new MelonPreferences_Category(identifier, display_name, is_hidden);
+            return new MelonPreferences_Category(identifier, display_name, is_hidden, should_save: should_save);
         }
 
         public static MelonPreferences_ReflectiveCategory CreateCategory<T>(string identifier, string display_name = null) where T : new() => MelonPreferences_ReflectiveCategory.Create<T>(identifier, display_name);
@@ -189,7 +199,7 @@ namespace MelonLoader
             if (string.IsNullOrEmpty(entry_identifier))
                 throw new Exception("entry_identifier is null or empty when calling CreateEntry");
 
-            MelonPreferences_Category category = GetCategory(entry_identifier);
+            MelonPreferences_Category category = GetCategory(category_identifier);
             if (category == null)
                 category = CreateCategory(category_identifier);
 
@@ -340,9 +350,7 @@ namespace MelonLoader
                 }
 
             if (printmsg)
-                MelonLogger.Msg($"MelonPreferences Loaded from {file.FilePath}");
-
-            OnPreferencesLoaded.Invoke(file.FilePath);
+                MelonLogger.MsgDirect($"MelonPreferences Loaded from {file.FilePath}");
         }
 
         public static void RemoveCategoryFromFile(string filePath, string categoryName)

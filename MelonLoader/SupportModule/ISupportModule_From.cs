@@ -1,4 +1,4 @@
-namespace MelonLoader
+﻿namespace MelonLoader
 {
     public interface ISupportModule_From
     {
@@ -12,6 +12,6 @@ namespace MelonLoader
         void OnGUI();
         void Quit();
         void DefiniteQuit();
-        void SetUnhollowerSupportInterface(UnhollowerSupport.Interface unhollower);
+        void SetInteropSupportInterface(InteropSupport.Interface interop);
     }
 }

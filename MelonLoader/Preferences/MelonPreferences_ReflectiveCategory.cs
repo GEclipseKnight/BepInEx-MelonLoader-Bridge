@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Tomlet;
 using Tomlet.Exceptions;
 using Tomlet.Models;
@@ -126,8 +126,6 @@ namespace MelonLoader.Preferences
             }
             if (printmsg)
                 MelonLogger.Msg($"MelonPreferences Saved to {currentfile.FilePath}");
-
-            MelonPreferences.OnPreferencesSaved.Invoke(currentfile.FilePath);
         }
 
         public void LoadFromFile(bool printmsg = true)

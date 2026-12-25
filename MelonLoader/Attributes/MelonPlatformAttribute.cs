@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 
 namespace MelonLoader
@@ -8,13 +8,18 @@ namespace MelonLoader
     {
         public MelonPlatformAttribute(params CompatiblePlatforms[] platforms) => Platforms = platforms;
 
+        // <summary>Enum for Melon Platform Compatibility.</summary>
         public enum CompatiblePlatforms
         {
             UNIVERSAL,
             WINDOWS_X86,
-            WINDOWS_X64
+            WINDOWS_X64,
+            ANDROID,
+            LINUX,
+            MAC,
         };
 
+        // <summary>Platforms Compatible with the Melon.</summary>
         public CompatiblePlatforms[] Platforms { get; internal set; }
 
         public bool IsCompatible(CompatiblePlatforms platform)

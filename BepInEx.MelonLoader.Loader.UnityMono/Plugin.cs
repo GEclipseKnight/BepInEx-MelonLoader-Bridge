@@ -1,22 +1,30 @@
-using System;
+﻿using System;
+using BepInEx;
+using BepInEx.MelonLoader.Loader;
 using MLCore = MelonLoader.Core;
 
-namespace BepInEx.MelonLoader.Loader.UnityMono;
-
-[BepInPlugin("BepInEx.MelonLoader.Loader.UnityMono", "MelonLoader 0.7.3 Bridge (GEclipseKnight)", "3.0.0")]
-public class Plugin : BaseUnityPlugin
+namespace BepInEx.MelonLoader.Loader.UnityMono
 {
-    private void Awake()
+    [BepInPlugin("BepInEx.MelonLoader.Loader.UnityMono", "MelonLoader 0.7.5 Bridge (GEclipseKnight)", "3.0.1")]
+    public class Plugin : BaseUnityPlugin
     {
-        AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
+        private void Awake()
         {
-            if (args.Name.Contains("MelonLoader"))
-                return typeof(MLCore).Assembly;
-            return null;
-        };
+            if (!BridgeDiagnostics.RunChecksAndSort(Logger, true))
+                return;
 
-        MLCore.Initialize(Config, false);
-        MLCore.PreStart();
-        MLCore.Start();
+            AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
+            {
+                if (args.Name.Contains("MelonLoader"))
+                    return typeof(MLCore).Assembly;
+                return null;
+            };
+
+            global::MelonLoader.MelonLogger.BepInExLog = Logger;
+            MLCore.Initialize(Config, false);
+            MLCore.PreSetup();
+            MLCore.Start();
+            gameObject.AddComponent<BridgeOverlay>();
+        }
     }
 }
