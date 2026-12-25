@@ -1,4 +1,4 @@
-<svg width="960" height="200" viewBox="0 0 960 200" fill="none" xmlns="http://www.w3.org/2000/svg/2000/svg">
+<svg width="960" height="200" viewBox="0 0 960 200" fill="none" xmlns="http://www.w3.org/2000/svg">
   <style>
     @keyframes pulseGlow {
       0%, 100% { opacity: 0.95; }
